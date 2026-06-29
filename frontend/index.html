@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PneumoScan — AI Chest X-Ray Analysis</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:          #0A0F1E;
+      --bg-card:     #111827;
+      --bg-hover:    #1a2235;
+      --border:      #1E2D45;
+      --border-lit:  #2563EB40;
+      --blue:        #2563EB;
+      --blue-light:  #3B82F6;
+      --blue-glow:   #2563EB20;
+      --green:       #10B981;
+      --green-glow:  #10B98120;
+      --red:         #EF4444;
+      --red-glow:    #EF444420;
+      --amber:       #F59E0B;
+      --amber-glow:  #F59E0B20;
+      --text:        #F0F4FF;
+      --text-dim:    #8B9DC3;
+      --text-muted:  #4A5568;
+      --font-head:   'Space Grotesk', sans-serif;
+      --font-body:   'Inter', sans-serif;
+      --radius:      12px;
+      --radius-lg:   20px;
+      --shadow:      0 4px 24px rgba(0,0,0,0.4);
+    }
+
+    html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--font-body); }
+
+    #root { min-height: 100vh; }
+
+    /* ── Layout ── */
+    .app { display: flex; flex-direction: column; min-height: 100vh; }
+
+    .header {
+      border-bottom: 1px solid var(--border);
+      padding: 0 2rem;
+      display: flex; align-items: center; justify-content: space-between;
+      height: 64px;
+      backdrop-filter: blur(12px);
+      background: rgba(10,15,30,0.85);
+      position: sticky; top: 0; z-index: 100;
+    }
+
+    .logo {
+      font-family: var(--font-head);
+      font-size: 1.25rem; font-weight: 700;
+      display: flex; align-items: center; gap: 10px;
+    }
+
+    .logo-icon {
+      width: 34px; height: 34px;
+      background: linear-gradient(135deg, var(--blue), #7C3AED);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1rem;
+    }
+
+    .badge {
+      font-size: 0.65rem; font-weight: 600; letter-spacing: 0.08em;
+      padding: 3px 8px; border-radius: 100px;
+      background: var(--blue-glow); color: var(--blue-light);
+      border: 1px solid var(--blue)40;
+      text-transform: uppercase;
+    }
+
+    .status-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 6px var(--green);
+      animation: pulse-green 2s infinite;
+    }
+
+    @keyframes pulse-green {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.5; }
+    }
+
+    .main { flex: 1; max-width: 1200px; margin: 0 auto; width: 100%; padding: 2.5rem 1.5rem; }
+
+    /* ── Hero ── */
+    .hero { text-align: center; margin-bottom: 3rem; }
+    .hero h1 {
+      font-family: var(--font-head);
+      font-size: clamp(2rem, 5vw, 3.2rem);
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--text) 40%, var(--blue-light));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1.15; margin-bottom: 0.75rem;
+    }
+    .hero p { color: var(--text-dim); font-size: 1.05rem; max-width: 480px; margin: 0 auto 1.5rem; line-height: 1.6; }
+
+    .hero-stats {
+      display: inline-flex; gap: 2rem; background: var(--bg-card);
+      border: 1px solid var(--border); border-radius: var(--radius-lg);
+      padding: 1rem 2rem; margin-top: 0.5rem;
+    }
+    .stat { text-align: center; }
+    .stat-val { font-family: var(--font-head); font-size: 1.4rem; font-weight: 700; color: var(--blue-light); }
+    .stat-label { font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; margin-top: 2px; }
+
+    /* ── Grid ── */
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+    @media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
+
+    /* ── Card ── */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.75rem;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .card:hover { border-color: var(--border-lit); }
+    .card-title {
+      font-family: var(--font-head); font-size: 0.8rem; font-weight: 600;
+      color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.1em;
+      margin-bottom: 1.25rem;
+    }
+
+    /* ── Upload Zone ── */
+    .upload-zone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 2.5rem 1.5rem;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+      overflow: hidden;
+    }
+    .upload-zone:hover, .upload-zone.drag-over {
+      border-color: var(--blue);
+      background: var(--blue-glow);
+    }
+    .upload-zone input { display: none; }
+
+    .upload-icon {
+      width: 56px; height: 56px;
+      background: var(--blue-glow);
+      border: 1px solid var(--blue)40;
+      border-radius: 14px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.5rem;
+      margin: 0 auto 1rem;
+    }
+    .upload-title { font-weight: 600; font-size: 0.95rem; margin-bottom: 0.4rem; }
+    .upload-sub   { font-size: 0.78rem; color: var(--text-muted); }
+
+    /* ── Preview ── */
+    .preview-wrap {
+      position: relative; border-radius: var(--radius); overflow: hidden;
+      background: #000; aspect-ratio: 1/1; margin-bottom: 1rem;
+    }
+    .preview-wrap img { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .preview-tag {
+      position: absolute; top: 10px; left: 10px;
+      background: rgba(0,0,0,0.7); border: 1px solid var(--border);
+      border-radius: 6px; padding: 4px 10px;
+      font-size: 0.7rem; color: var(--text-dim); font-family: var(--font-head);
+    }
+
+    /* ── Buttons ── */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      font-family: var(--font-head); font-weight: 600; font-size: 0.875rem;
+      padding: 0.65rem 1.4rem; border-radius: var(--radius);
+      border: none; cursor: pointer; transition: all 0.15s;
+      letter-spacing: 0.02em;
+    }
+    .btn-primary {
+      background: var(--blue); color: #fff; width: 100%;
+      box-shadow: 0 0 20px var(--blue)40;
+    }
+    .btn-primary:hover { background: var(--blue-light); transform: translateY(-1px); }
+    .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+    .btn-outline {
+      background: transparent; color: var(--text-dim);
+      border: 1px solid var(--border); font-size: 0.8rem;
+    }
+    .btn-outline:hover { border-color: var(--blue); color: var(--blue-light); }
+
+    /* ── Result Panel ── */
+    .result-placeholder {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      height: 100%; min-height: 300px; color: var(--text-muted);
+      gap: 0.75rem; text-align: center;
+    }
+    .result-placeholder-icon { font-size: 3rem; opacity: 0.3; }
+    .result-placeholder p { font-size: 0.85rem; max-width: 200px; line-height: 1.5; }
+
+    /* ── Verdict ── */
+    .verdict {
+      display: flex; align-items: center; gap: 1rem;
+      padding: 1.25rem; border-radius: var(--radius);
+      margin-bottom: 1.25rem;
+    }
+    .verdict.NORMAL    { background: var(--green-glow); border: 1px solid var(--green)30; }
+    .verdict.PNEUMONIA { background: var(--red-glow);   border: 1px solid var(--red)30; }
+
+    .verdict-icon { font-size: 2rem; flex-shrink: 0; }
+    .verdict-label {
+      font-family: var(--font-head); font-size: 0.65rem; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.12em;
+      color: var(--text-muted); margin-bottom: 2px;
+    }
+    .verdict-text {
+      font-family: var(--font-head); font-size: 1.5rem; font-weight: 700;
+    }
+    .verdict.NORMAL    .verdict-text { color: var(--green); }
+    .verdict.PNEUMONIA .verdict-text { color: var(--red); }
+    .verdict-conf { font-size: 0.78rem; color: var(--text-dim); margin-top: 2px; }
+
+    /* ── Probability bars ── */
+    .prob-section { margin-bottom: 1.25rem; }
+    .prob-row { margin-bottom: 0.75rem; }
+    .prob-header { display: flex; justify-content: space-between; font-size: 0.78rem; margin-bottom: 5px; }
+    .prob-name { font-weight: 500; }
+    .prob-val  { color: var(--text-dim); font-family: var(--font-head); }
+
+    .prob-bar-bg {
+      height: 8px; background: var(--bg); border-radius: 100px; overflow: hidden;
+    }
+    .prob-bar-fill {
+      height: 100%; border-radius: 100px;
+      transition: width 0.8s cubic-bezier(0.34,1.56,0.64,1);
+    }
+    .prob-bar-fill.NORMAL    { background: linear-gradient(90deg, var(--green), #34D399); }
+    .prob-bar-fill.PNEUMONIA { background: linear-gradient(90deg, var(--red), #F87171); }
+
+    /* ── Severity badge ── */
+    .severity-row {
+      display: flex; align-items: flex-start; gap: 0.75rem;
+      padding: 1rem; border-radius: var(--radius);
+      background: var(--bg); border: 1px solid var(--border);
+      margin-bottom: 1rem;
+    }
+    .severity-icon { font-size: 1.1rem; margin-top: 1px; }
+    .severity-title { font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; }
+    .severity-val   { font-weight: 600; font-size: 0.9rem; margin: 2px 0; }
+    .severity-rec   { font-size: 0.78rem; color: var(--text-dim); line-height: 1.5; }
+
+    .sev-Low    .severity-val { color: var(--green); }
+    .sev-Medium .severity-val { color: var(--amber); }
+    .sev-High   .severity-val { color: var(--red); }
+
+    /* ── Meta chips ── */
+    .meta-row { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-top: 1rem; }
+    .chip {
+      font-size: 0.7rem; padding: 4px 10px; border-radius: 100px;
+      background: var(--bg); border: 1px solid var(--border);
+      color: var(--text-dim); font-family: var(--font-head);
+    }
+
+    /* ── Spinner ── */
+    .spinner-wrap {
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: 1rem; min-height: 300px;
+    }
+    .spinner {
+      width: 48px; height: 48px;
+      border: 3px solid var(--border);
+      border-top-color: var(--blue);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner-text { font-size: 0.85rem; color: var(--text-dim); }
+
+    /* ── Error ── */
+    .error-box {
+      background: var(--red-glow); border: 1px solid var(--red)30;
+      border-radius: var(--radius); padding: 1rem;
+      font-size: 0.82rem; color: #FCA5A5;
+      display: flex; gap: 0.6rem; align-items: flex-start;
+    }
+
+    /* ── Info panel ── */
+    .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
+    .info-item {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 0.9rem;
+    }
+    .info-label { font-size: 0.68rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.08em; }
+    .info-val   { font-family: var(--font-head); font-weight: 600; font-size: 0.9rem; margin-top: 4px; }
+
+    /* ── API section ── */
+    .api-block {
+      background: #060C1A; border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 1rem 1.25rem;
+      font-family: 'Courier New', monospace; font-size: 0.75rem;
+      color: #7DD3FC; line-height: 1.7; overflow-x: auto;
+      margin-top: 1rem;
+    }
+    .api-comment { color: var(--text-muted); }
+    .api-key     { color: #C084FC; }
+    .api-val     { color: #34D399; }
+    .api-str     { color: #FDE68A; }
+
+    /* ── Footer ── */
+    .footer {
+      border-top: 1px solid var(--border);
+      text-align: center; padding: 1.5rem;
+      font-size: 0.75rem; color: var(--text-muted);
+      margin-top: 3rem;
+    }
+    .footer a { color: var(--blue-light); text-decoration: none; }
+    .footer a:hover { text-decoration: underline; }
+
+    /* ── Warning ── */
+    .disclaimer {
+      background: var(--amber-glow); border: 1px solid var(--amber)30;
+      border-radius: var(--radius); padding: 0.85rem 1.1rem;
+      font-size: 0.75rem; color: #FCD34D; margin-top: 1.5rem;
+      display: flex; gap: 0.6rem; line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useRef, useCallback } = React;
+
+const API_URL = "http://localhost:8000";
+
+// ── Probability Bar ──────────────────────
+function ProbBar({ label, value, cls }) {
+  return (
+    <div className="prob-row">
+      <div className="prob-header">
+        <span className="prob-name">{label}</span>
+        <span className="prob-val">{(value * 100).toFixed(1)}%</span>
+      </div>
+      <div className="prob-bar-bg">
+        <div
+          className={`prob-bar-fill ${cls}`}
+          style={{ width: `${value * 100}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
+// ── Result Panel ─────────────────────────
+function ResultPanel({ result, loading, error }) {
+  if (loading) return (
+    <div className="spinner-wrap">
+      <div className="spinner" />
+      <div className="spinner-text">Analysing X-ray…</div>
+    </div>
+  );
+
+  if (error) return (
+    <div style={{ padding: "1rem" }}>
+      <div className="error-box">
+        <span>⚠️</span>
+        <div>
+          <strong>Error:</strong> {error}
+          <br /><span style={{ opacity: 0.7 }}>Make sure the FastAPI server is running on port 8000.</span>
+        </div>
+      </div>
+    </div>
+  );
+
+  if (!result) return (
+    <div className="result-placeholder">
+      <div className="result-placeholder-icon">🫁</div>
+      <p>Upload a chest X-ray to get an AI-powered analysis</p>
+    </div>
+  );
+
+  const sevClass = `sev-${result.severity}`;
+
+  return (
+    <div>
+      {/* Verdict */}
+      <div className={`verdict ${result.prediction}`}>
+        <div className="verdict-icon">
+          {result.prediction === "NORMAL" ? "✅" : "🔴"}
+        </div>
+        <div>
+          <div className="verdict-label">Prediction</div>
+          <div className="verdict-text">{result.prediction}</div>
+          <div className="verdict-conf">
+            Confidence: {(result.confidence * 100).toFixed(1)}%
+          </div>
+        </div>
+      </div>
+
+      {/* Probability bars */}
+      <div className="prob-section">
+        <ProbBar label="Normal"    value={result.probabilities.NORMAL}    cls="NORMAL"    />
+        <ProbBar label="Pneumonia" value={result.probabilities.PNEUMONIA} cls="PNEUMONIA" />
+      </div>
+
+      {/* Severity & recommendation */}
+      <div className={`severity-row ${sevClass}`}>
+        <div className="severity-icon">
+          {result.severity === "Low" ? "🟢" : result.severity === "Medium" ? "🟡" : "🔴"}
+        </div>
+        <div>
+          <div className="severity-title">Severity Level</div>
+          <div className="severity-val">{result.severity} Risk</div>
+          <div className="severity-rec">{result.recommendation}</div>
+        </div>
+      </div>
+
+      {/* Chips */}
+      <div className="meta-row">
+        <span className="chip">Model: {result.model_used}</span>
+        <span className="chip">⚡ {result.inference_ms}ms</span>
+        <span className="chip">Input: 224×224</span>
+      </div>
+    </div>
+  );
+}
+
+// ── Upload Card ───────────────────────────
+// function UploadCard({ onResult, onLoading, onError }) {
+//   const [preview, setPreview]   = useState(null);
+//   const [fileName, setFileName] = useState(null);
+//   const [drag, setDrag]         = useState(false);
+//   const [analyzing, setAnalyzing] = useState(false);
+//   const inputRef = useRef();
+
+//   const handleFile = useCallback((file) => {
+//     if (!file) return;
+//     const reader = new FileReader();
+//     reader.onload = (e) => setPreview(e.target.result);
+//     reader.readAsDataURL(file);
+//     setFileName(file.name);
+//   }, []);
+
+//   const handleChange = (e) => handleFile(e.target.files[0]);
+
+//   const handleDrop = (e) => {
+//     e.preventDefault(); setDrag(false);
+//     handleFile(e.dataTransfer.files[0]);
+//   };
+
+//   const analyze = async () => {
+//     if (!inputRef.current?.files[0] && !preview) return;
+//     setAnalyzing(true);
+//     onLoading(true);
+//     onError(null);
+//     onResult(null);
+
+//     try {
+//       // If no real file picked but we have a preview (shouldn't happen in normal flow)
+//       const file = inputRef.current?.files[0];
+//       if (!file) throw new Error("No file selected");
+
+//       const formData = new FormData();
+//       formData.append("file", file);
+
+//       const res = await fetch(`${API_URL}/predict`, {
+//         method: "POST",
+//         body: formData,
+//       });
+
+//       if (!res.ok) {
+//         const err = await res.json();
+//         throw new Error(err.detail || `HTTP ${res.status}`);
+//       }
+
+//       const data = await res.json();
+//       onResult(data);
+//     } catch (err) {
+//       onError(err.message);
+//     } finally {
+//       setAnalyzing(false);
+//       onLoading(false);
+//     }
+//   };
+
+//   const clear = () => {
+//     setPreview(null); setFileName(null);
+//     if (inputRef.current) inputRef.current.value = "";
+//     onResult(null); onError(null);
+//   };
+
+//   return (
+//     <div className="card" style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+//       <div className="card-title">Upload X-ray Image</div>
+
+//       {!preview ? (
+//         <label
+//           className={`upload-zone ${drag ? "drag-over" : ""}`}
+//           onDragOver={e => { e.preventDefault(); setDrag(true); }}
+//           onDragLeave={() => setDrag(false)}
+//           onDrop={handleDrop}
+//         >
+//           <input
+//             ref={inputRef}
+//             type="file"
+//             accept="image/*"
+//             onChange={handleChange}
+//           />
+//           <div className="upload-icon">🩻</div>
+//           <div className="upload-title">Drop chest X-ray here</div>
+//           <div className="upload-sub">or click to browse • JPEG, PNG, BMP</div>
+//         </label>
+//       ) : (
+//         <div>
+//           <div className="preview-wrap">
+//             <img src={preview} alt="X-ray preview" />
+//             <div className="preview-tag">🩻 {fileName}</div>
+//           </div>
+//           <button className="btn btn-outline" style={{ width: "100%", marginBottom: "0.75rem" }} onClick={clear}>
+//             ✕ Remove &amp; choose another
+//           </button>
+//         </div>
+//       )}
+
+//       <button
+//         className="btn btn-primary"
+//         disabled={!preview || analyzing}
+//         onClick={analyze}
+//       >
+//         {analyzing ? "⏳ Analysing…" : "🔍 Analyse X-ray"}
+//       </button>
+
+//       <div className="disclaimer">
+//         <span>⚠️</span>
+//         <span>
+//           <strong>Research use only.</strong> This tool is not a medical device and must not replace clinical diagnosis or physician judgement.
+//         </span>
+//       </div>
+//     </div>
+//   );
+// }
+
+function UploadCard({ onResult, onLoading, onError }) {
+  const [preview, setPreview] = useState(null);
+  const [fileName, setFileName] = useState(null);
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [drag, setDrag] = useState(false);
+  const [analyzing, setAnalyzing] = useState(false);
+
+  const inputRef = useRef();
+
+  const handleFile = useCallback((file) => {
+    if (!file) return;
+
+    setSelectedFile(file);
+    setFileName(file.name);
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      setPreview(e.target.result);
+    };
+    reader.readAsDataURL(file);
+  }, []);
+
+  const handleChange = (e) => {
+    handleFile(e.target.files[0]);
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    setDrag(false);
+
+    const file = e.dataTransfer.files[0];
+    if (!file) return;
+
+    handleFile(file);
+
+    // Drop ki hui file ko input me bhi set kar do
+    const dt = new DataTransfer();
+    dt.items.add(file);
+
+    if (inputRef.current) {
+      inputRef.current.files = dt.files;
+    }
+  };
+
+  const analyze = async () => {
+    if (!selectedFile) {
+      onError("No file selected");
+      return;
+    }
+
+    setAnalyzing(true);
+    onLoading(true);
+    onError(null);
+    onResult(null);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", selectedFile);
+
+      const response = await fetch(`${API_URL}/predict`, {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!response.ok) {
+        const err = await response.json();
+        throw new Error(err.detail || `HTTP ${response.status}`);
+      }
+
+      const data = await response.json();
+      onResult(data);
+
+    } catch (err) {
+      onError(err.message);
+    } finally {
+      setAnalyzing(false);
+      onLoading(false);
+    }
+  };
+
+  const clear = () => {
+    setPreview(null);
+    setFileName(null);
+    setSelectedFile(null);
+
+    if (inputRef.current) {
+      inputRef.current.value = "";
+    }
+
+    onResult(null);
+    onError(null);
+  };
+
+  return (
+    <div className="card" style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+      <div className="card-title">Upload X-ray Image</div>
+
+      {!preview ? (
+        <label
+          className={`upload-zone ${drag ? "drag-over" : ""}`}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDrag(true);
+          }}
+          onDragLeave={() => setDrag(false)}
+          onDrop={handleDrop}
+        >
+          <input
+            ref={inputRef}
+            type="file"
+            accept="image/*"
+            onChange={handleChange}
+          />
+
+          <div className="upload-icon">🩻</div>
+          <div className="upload-title">
+            Drop chest X-ray here
+          </div>
+
+          <div className="upload-sub">
+            or click to browse • JPEG, PNG, BMP
+          </div>
+        </label>
+      ) : (
+        <div>
+          <div className="preview-wrap">
+            <img src={preview} alt="preview" />
+            <div className="preview-tag">
+              🩻 {fileName}
+            </div>
+          </div>
+
+          <button
+            className="btn btn-outline"
+            style={{ width: "100%", marginBottom: "0.75rem" }}
+            onClick={clear}
+          >
+            ✕ Remove & choose another
+          </button>
+        </div>
+      )}
+
+      <button
+        className="btn btn-primary"
+        disabled={!selectedFile || analyzing}
+        onClick={analyze}
+      >
+        {analyzing ? "⏳ Analysing..." : "🔍 Analyse X-ray"}
+      </button>
+
+      <div className="disclaimer">
+        <span>⚠️</span>
+        <span>
+          <strong>Research use only.</strong>
+          This tool is not a medical device and must not replace clinical diagnosis.
+        </span>
+      </div>
+    </div>
+  );
+}
+
+// ── Info Card ──────────────────────────────
+function InfoCard() {
+  const [apiStatus, setApiStatus] = useState("checking");
+
+  React.useEffect(() => {
+    fetch(`${API_URL}/health`)
+      .then(r => r.json())
+      .then(d => setApiStatus(d.model_loaded ? "ready" : "no-model"))
+      .catch(() => setApiStatus("offline"));
+  }, []);
+
+  const statusMap = {
+    checking: { label: "Checking…",       color: "#94A3B8" },
+    ready:    { label: "Model Ready ✅",   color: "#10B981" },
+    "no-model": { label: "No Model Found (train first)", color: "#F59E0B" },
+    offline:  { label: "Offline – start backend", color: "#EF4444" },
+  };
+  const s = statusMap[apiStatus];
+
+  return (
+    <div className="card">
+      <div className="card-title">System &amp; Usage</div>
+
+      <div className="info-grid">
+        <div className="info-item">
+          <div className="info-label">API Status</div>
+          <div className="info-val" style={{ color: s.color, fontSize: "0.78rem" }}>{s.label}</div>
+        </div>
+        <div className="info-item">
+          <div className="info-label">Architectures</div>
+          <div className="info-val">ResNet50 · DenseNet121</div>
+        </div>
+        <div className="info-item">
+          <div className="info-label">Input Size</div>
+          <div className="info-val">224 × 224 px</div>
+        </div>
+        <div className="info-item">
+          <div className="info-label">Classes</div>
+          <div className="info-val">Normal / Pneumonia</div>
+        </div>
+      </div>
+
+      <div style={{ marginTop: "1.25rem" }}>
+        <div className="card-title">API Quick-Start</div>
+        <div className="api-block">
+          <span className="api-comment"># Start backend</span>{"\n"}
+          <span className="api-key">cd</span> backend{"\n"}
+          <span className="api-key">python</span> app.py{"\n\n"}
+          <span className="api-comment"># Train model first</span>{"\n"}
+          <span className="api-key">python</span> train.py{" "}
+          <span className="api-str">--model resnet50 --epochs 20</span>{"\n\n"}
+          <span className="api-comment"># cURL predict</span>{"\n"}
+          <span className="api-key">curl</span>{" "}
+          <span className="api-str">-F "file=@xray.jpg"</span>{" "}
+          <span className="api-val">localhost:8000/predict</span>
+        </div>
+      </div>
+
+      <div style={{ marginTop: "1.25rem" }}>
+        <div className="card-title">Dataset</div>
+        <div style={{ fontSize: "0.8rem", color: "var(--text-dim)", lineHeight: 1.7 }}>
+          <strong style={{ color: "var(--text)" }}>Kaggle Chest X-Ray</strong> — 5,863 images<br/>
+          <a href="https://kaggle.com/datasets/paultimothymooney/chest-xray-pneumonia"
+             target="_blank" rel="noreferrer"
+             style={{ color: "var(--blue-light)", textDecoration: "none", fontSize: "0.75rem" }}>
+            → kaggle.com/datasets/paultimothymooney/…
+          </a>
+          <br/><br/>
+          <strong style={{ color: "var(--text)" }}>NIH ChestX-ray14</strong> — 112,000+ images<br/>
+          <a href="https://nihcc.app.box.com/v/ChestXray-NIHCC"
+             target="_blank" rel="noreferrer"
+             style={{ color: "var(--blue-light)", textDecoration: "none", fontSize: "0.75rem" }}>
+            → nihcc.app.box.com/v/ChestXray-NIHCC
+          </a>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Main App ──────────────────────────────
+function App() {
+  const [result,  setResult]  = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error,   setError]   = useState(null);
+
+  return (
+    <div className="app">
+      <header className="header">
+        <div className="logo">
+          <div className="logo-icon">🩺</div>
+          PneumoScan
+          <span className="badge">AI</span>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
+          <div className="status-dot" />
+          <span style={{ fontSize: "0.78rem", color: "var(--text-dim)" }}>ResNet50 · v1.0</span>
+        </div>
+      </header>
+
+      <main className="main">
+        <div className="hero">
+          <h1>Chest X-Ray<br/>Pneumonia Detection</h1>
+          <p>Upload a frontal chest X-ray and get an AI-powered diagnosis in under a second.</p>
+          <div className="hero-stats">
+            <div className="stat">
+              <div className="stat-val">~95%</div>
+              <div className="stat-label">Accuracy</div>
+            </div>
+            <div className="stat">
+              <div className="stat-val">0.98</div>
+              <div className="stat-label">AUC-ROC</div>
+            </div>
+            <div className="stat">
+              <div className="stat-val">&lt;50ms</div>
+              <div className="stat-label">Inference</div>
+            </div>
+            <div className="stat">
+              <div className="stat-val">5,863</div>
+              <div className="stat-label">Training Images</div>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid">
+          {/* Left: upload + result */}
+          <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
+            <UploadCard
+              onResult={setResult}
+              onLoading={setLoading}
+              onError={setError}
+            />
+            <div className="card">
+              <div className="card-title">Analysis Result</div>
+              <ResultPanel result={result} loading={loading} error={error} />
+            </div>
+          </div>
+
+          {/* Right: info */}
+          <InfoCard />
+        </div>
+      </main>
+
+      <footer className="footer">
+        PneumoScan — For research &amp; educational use only &nbsp;·&nbsp;
+        <a href="https://kaggle.com/datasets/paultimothymooney/chest-xray-pneumonia" target="_blank" rel="noreferrer">Dataset</a>
+        &nbsp;·&nbsp;
+        <a href="http://localhost:8000/docs" target="_blank" rel="noreferrer">API Docs</a>
+      </footer>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>

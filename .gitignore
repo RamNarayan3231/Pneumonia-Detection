@@ -1,0 +1,42 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+
+# Virtual Environment
+venv/
+.env
+
+# Jupyter
+.ipynb_checkpoints/
+
+# VS Code
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Dataset
+data/chest_xray/
+!data/DOWNLOAD_DATASET_FIRST.txt
+
+# Logs
+*.log
+
+# Temporary
+*.tmp
+
+# Build
+build/
+dist/
+
+# Cache
+.pytest_cache/
+
+# Images generated during training
+models/*.png
+
+# Model (Optional)
+models/*.pth

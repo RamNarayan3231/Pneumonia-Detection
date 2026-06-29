@@ -1,0 +1,17 @@
+Dataset is not included because of GitHub size limits.
+
+Download from:
+
+https://www.kaggle.com/datasets/paultimothymooney/chest-xray-pneumonia
+
+Extract into:
+
+data/chest_xray/
+
+Folder structure should be
+
+data/
+    chest_xray/
+        train/
+        val/
+        test/
